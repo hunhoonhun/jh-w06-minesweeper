@@ -1,15 +1,22 @@
 "use strict";
 
-const BOARD_SIZE = 9;
-const MINE_COUNT = 10;
+const DIFFICULTIES = {
+  beginner: { rows: 9, columns: 9, mines: 10 },
+  intermediate: { rows: 16, columns: 16, mines: 40 },
+  expert: { rows: 16, columns: 30, mines: 99 },
+};
 const boardElement = document.querySelector("#board");
 const mineCountElement = document.querySelector("#mine-count");
 const timerElement = document.querySelector("#timer");
 const messageElement = document.querySelector("#game-message");
 const gameFaceElement = document.querySelector("#game-face");
+const bestRecordElement = document.querySelector("#best-record");
 const startButton = document.querySelector("#start-button");
 const restartButton = document.querySelector("#restart-button");
+const difficultyButtons = document.querySelectorAll(".difficulty-button");
+const confettiLayer = document.querySelector("#confetti-layer");
 
+let activeDifficulty = "beginner";
 let cells = [];
 let flagsPlaced = 0;
 let secondsElapsed = 0;
@@ -17,8 +24,13 @@ let timerId = null;
 let gameStarted = false;
 let gameOver = false;
 
+function getDifficulty() {
+  return DIFFICULTIES[activeDifficulty];
+}
+
 function createBoard() {
-  cells = Array.from({ length: BOARD_SIZE * BOARD_SIZE }, (_, index) => ({
+  const { rows, columns, mines } = getDifficulty();
+  cells = Array.from({ length: rows * columns }, (_, index) => ({
     index,
     isMine: false,
     adjacentMines: 0,
@@ -27,13 +39,17 @@ function createBoard() {
     element: null,
   }));
 
-  for (let index = cells.length - 1; index > 0; index -= 1) {
+  const minePositions = cells.map((cell) => cell.index);
+  for (let index = minePositions.length - 1; index > 0; index -= 1) {
     const swapIndex = Math.floor(Math.random() * (index + 1));
-    [cells[index], cells[swapIndex]] = [cells[swapIndex], cells[index]];
+    [minePositions[index], minePositions[swapIndex]] = [
+      minePositions[swapIndex],
+      minePositions[index],
+    ];
   }
 
-  cells.slice(0, MINE_COUNT).forEach((cell) => {
-    cell.isMine = true;
+  minePositions.slice(0, mines).forEach((mineIndex) => {
+    cells[mineIndex].isMine = true;
   });
 
   cells.forEach((cell) => {
@@ -43,11 +59,23 @@ function createBoard() {
   });
 
   renderBoard();
+  boardElement.style.setProperty("--board-columns", String(columns));
+  boardElement.style.setProperty("--board-rows", String(rows));
+  boardElement.style.setProperty(
+    "--board-min-width",
+    `${columns * 16 + (columns - 1) * 4 + 20}px`,
+  );
+  boardElement.dataset.difficulty = activeDifficulty;
+  boardElement.setAttribute(
+    "aria-label",
+    `${rows}행 ${columns}열 지뢰찾기 보드`,
+  );
 }
 
 function getNeighbors(index) {
-  const row = Math.floor(index / BOARD_SIZE);
-  const column = index % BOARD_SIZE;
+  const { rows, columns } = getDifficulty();
+  const row = Math.floor(index / columns);
+  const column = index % columns;
   const neighbors = [];
 
   for (let rowOffset = -1; rowOffset <= 1; rowOffset += 1) {
@@ -61,11 +89,11 @@ function getNeighbors(index) {
 
       if (
         neighborRow >= 0 &&
-        neighborRow < BOARD_SIZE &&
+        neighborRow < rows &&
         neighborColumn >= 0 &&
-        neighborColumn < BOARD_SIZE
+        neighborColumn < columns
       ) {
-        neighbors.push(neighborRow * BOARD_SIZE + neighborColumn);
+        neighbors.push(neighborRow * columns + neighborColumn);
       }
     }
   }
@@ -88,6 +116,12 @@ function renderBoard() {
     button.addEventListener("contextmenu", (event) => {
       event.preventDefault();
       toggleFlag(cell.index);
+    });
+    button.addEventListener("mousedown", (event) => {
+      if ((event.buttons & 3) === 3) {
+        event.preventDefault();
+        chordCell(cell.index);
+      }
     });
     cell.element = button;
     fragment.append(button);
@@ -117,10 +151,42 @@ function startGame() {
 }
 
 function updateMineCounter() {
-  mineCountElement.textContent = String(MINE_COUNT - flagsPlaced).padStart(
-    3,
-    "0",
-  );
+  mineCountElement.textContent = String(
+    getDifficulty().mines - flagsPlaced,
+  ).padStart(3, "0");
+}
+
+function chordCell(index) {
+  const cell = cells[index];
+
+  if (
+    !gameStarted ||
+    gameOver ||
+    !cell.isRevealed ||
+    cell.adjacentMines === 0
+  ) {
+    return;
+  }
+
+  const neighbors = getNeighbors(index);
+  const adjacentFlags = neighbors.filter(
+    (neighborIndex) => cells[neighborIndex].isFlagged,
+  ).length;
+
+  if (adjacentFlags !== cell.adjacentMines) {
+    return;
+  }
+
+  neighbors.forEach((neighborIndex) => {
+    if (gameOver) {
+      return;
+    }
+
+    const neighbor = cells[neighborIndex];
+    if (!neighbor.isRevealed && !neighbor.isFlagged) {
+      revealCell(neighborIndex);
+    }
+  });
 }
 
 function revealCell(index) {
@@ -155,7 +221,6 @@ function revealSafeCells(startIndex) {
 
     cell.isRevealed = true;
     cell.element.classList.add("revealed");
-    cell.element.disabled = true;
 
     if (cell.adjacentMines > 0) {
       cell.element.textContent = String(cell.adjacentMines);
@@ -196,6 +261,7 @@ function toggleFlag(index) {
 }
 
 function checkForWin() {
+  const { mines } = getDifficulty();
   const allSafeCellsRevealed = cells.every(
     (cell) => cell.isMine || cell.isRevealed,
   );
@@ -212,7 +278,7 @@ function checkForWin() {
       cell.element.setAttribute("aria-label", "깃발이 꽂힌 지뢰");
     }
   });
-  flagsPlaced = MINE_COUNT;
+  flagsPlaced = mines;
   updateMineCounter();
   finishGame(true);
 }
@@ -222,9 +288,23 @@ function finishGame(won) {
   window.clearInterval(timerId);
   gameFaceElement.textContent = won ? "😎" : "😵";
   messageElement.dataset.state = won ? "won" : "lost";
-  messageElement.textContent = won
-    ? `축하합니다! ${secondsElapsed}초 만에 모든 안전한 칸을 찾았어요.`
-    : "지뢰를 밟았어요. 새 게임으로 다시 도전해보세요.";
+  if (won) {
+    const recordKey = `minesweeper-best-${activeDifficulty}`;
+    const previousBest = localStorage.getItem(recordKey);
+    const isNewRecord =
+      previousBest === null || secondsElapsed < Number(previousBest);
+
+    if (isNewRecord) {
+      localStorage.setItem(recordKey, String(secondsElapsed));
+      messageElement.textContent = `신기록! ${secondsElapsed}초 만에 모두 찾았어요!`;
+      launchConfetti();
+    } else {
+      messageElement.textContent = `축하합니다! ${secondsElapsed}초 만에 모든 안전한 칸을 찾았어요.`;
+    }
+    updateBestRecord();
+  } else {
+    messageElement.textContent = "지뢰를 밟았어요. 다시 시작해 도전해보세요.";
+  }
 
   if (!won) {
     cells.forEach((cell) => {
@@ -256,10 +336,59 @@ function startNewGame() {
   gameFaceElement.textContent = "🙂";
   messageElement.textContent = "시작 버튼을 눌러 게임을 시작하세요.";
   delete messageElement.dataset.state;
+  confettiLayer.replaceChildren();
   updateMineCounter();
+  updateBestRecord();
   createBoard();
 }
 
+function updateBestRecord() {
+  const best = localStorage.getItem(`minesweeper-best-${activeDifficulty}`);
+  bestRecordElement.querySelector("span").textContent =
+    best === null ? "--" : `${best}초`;
+}
+
+function selectDifficulty(event) {
+  const selectedButton = event.currentTarget;
+  if (selectedButton.dataset.level === activeDifficulty) {
+    return;
+  }
+
+  activeDifficulty = selectedButton.dataset.level;
+  difficultyButtons.forEach((button) => {
+    const isSelected = button === selectedButton;
+    button.classList.toggle("is-selected", isSelected);
+    button.setAttribute("aria-pressed", String(isSelected));
+  });
+  startNewGame();
+}
+
+function launchConfetti() {
+  const colors = ["#39715d", "#a6bd91", "#e6a56d", "#d67563", "#829fc0"];
+  const fragment = document.createDocumentFragment();
+
+  for (let index = 0; index < 90; index += 1) {
+    const piece = document.createElement("span");
+    piece.className = "confetti-piece";
+    piece.style.setProperty("--x", `${Math.random() * 100}%`);
+    piece.style.setProperty("--drift", `${Math.random() * 240 - 120}px`);
+    piece.style.setProperty("--duration", `${2.2 + Math.random() * 2}s`);
+    piece.style.setProperty("--delay", `${Math.random() * 0.7}s`);
+    piece.style.setProperty(
+      "--color",
+      colors[Math.floor(Math.random() * colors.length)],
+    );
+    piece.style.setProperty("--rotation", `${Math.random() * 720}deg`);
+    fragment.append(piece);
+  }
+
+  confettiLayer.replaceChildren(fragment);
+  window.setTimeout(() => confettiLayer.replaceChildren(), 5500);
+}
+
+difficultyButtons.forEach((button) => {
+  button.addEventListener("click", selectDifficulty);
+});
 startButton.addEventListener("click", startGame);
 restartButton.addEventListener("click", startNewGame);
 startNewGame();

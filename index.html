@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="9×9 보드에서 지뢰를 피해 모든 안전한 칸을 여는 지뢰찾기 게임"
+      content="여러 난이도의 보드에서 지뢰를 피해 모든 안전한 칸을 여는 지뢰찾기 게임"
     />
     <title>지뢰찾기 — 한 칸씩, 신중하게</title>
     <link rel="stylesheet" href="styles.css" />
@@ -20,6 +20,36 @@
       </header>
 
       <section class="game-card" aria-label="지뢰찾기 게임">
+        <div class="difficulty-selector" role="group" aria-label="난이도 선택">
+          <button
+            class="difficulty-button is-selected"
+            type="button"
+            data-level="beginner"
+            aria-pressed="true"
+          >
+            <span>초급</span>
+            <small>9 × 9 · 10</small>
+          </button>
+          <button
+            class="difficulty-button"
+            type="button"
+            data-level="intermediate"
+            aria-pressed="false"
+          >
+            <span>중급</span>
+            <small>16 × 16 · 40</small>
+          </button>
+          <button
+            class="difficulty-button"
+            type="button"
+            data-level="expert"
+            aria-pressed="false"
+          >
+            <span>고급</span>
+            <small>30 × 16 · 99</small>
+          </button>
+        </div>
+
         <div class="game-toolbar">
           <div class="counter" aria-label="남은 지뢰 수">
             <span class="counter-icon" aria-hidden="true">⚑</span>
@@ -51,17 +81,24 @@
           시작 버튼을 눌러 게임을 시작하세요.
         </p>
 
-        <div
-          id="board"
-          class="board"
-          role="grid"
-          aria-label="9행 9열 지뢰찾기 보드"
-          aria-describedby="instructions"
-        ></div>
+        <p id="best-record" class="best-record" aria-live="polite">
+          최고 기록 <span>--</span>
+        </p>
+
+        <div class="board-viewport">
+          <div
+            id="board"
+            class="board"
+            role="grid"
+            aria-label="9행 9열 지뢰찾기 보드"
+            aria-describedby="instructions"
+          ></div>
+        </div>
 
         <p id="instructions" class="instructions">
           <span>왼쪽 클릭</span> 칸 열기 <span class="instruction-divider">·</span>
-          <span>오른쪽 클릭</span> 깃발 표시
+          <span>오른쪽 클릭</span> 깃발 표시 <span class="instruction-divider">·</span>
+          숫자 칸에서 양쪽 버튼 동시 누름: 주변 칸 열기
         </p>
       </section>
 
@@ -71,5 +108,6 @@
         <span class="footer-dot" aria-hidden="true"></span>
       </footer>
     </main>
+    <div id="confetti-layer" class="confetti-layer" aria-hidden="true"></div>
   </body>
 </html>
