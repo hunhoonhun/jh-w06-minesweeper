@@ -36,6 +36,4 @@ HTML, CSS, Vanilla JavaScript로 구현했습니다. 어두운 에메랄드 테�
 
 ## 실행 방법
 
-저장소의 `index.html`을 브라우저에서 열어 실행하세요. 자세한 실습 절차는 [guide.md](./guide.md)를 참고하세요.
-
-현재 공개 배포 링크는 없습니다. 로컬 미리보기는 `file:///D:/장지훈/repo/jh-w06-minesweeper/index.html`에서 확인할 수 있습니다.
+저장소의 `index.html`을 브라우저에서 열거나 [GitHub Pages 배포](https://hunhoonhun.github.io/jh-w06-minesweeper/)에서 실행하세요. 자세한 실습 절차는 [guide.md](./guide.md)를 참고하세요.
